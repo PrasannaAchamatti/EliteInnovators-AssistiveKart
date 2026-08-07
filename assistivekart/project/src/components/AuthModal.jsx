@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Mail, Lock, User, ArrowRight, Check, KeyRound, AlertCircle, Sparkles } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuthContext';
 
 export default function AuthModal() {
+  const navigate = useNavigate();
   const { authModalOpen, authMode, setAuthMode, closeAuthModal, loginUser, registerUser, forgotPasswordUser } = useAuth();
 
   // Form states
@@ -218,6 +220,26 @@ export default function AuthModal() {
                 className="w-full py-3.5 bg-[#0D9488] hover:bg-[#0F766E] text-white font-bold rounded-xl shadow-lg shadow-teal-500/20 text-sm flex items-center justify-center gap-2 cursor-pointer mt-2"
               >
                 <span>{loading ? 'Signing in...' : 'Sign In'}</span>
+                <ArrowRight size={16} />
+              </motion.button>
+
+              <div className="relative flex items-center py-2">
+                <div className="flex-grow border-t border-slate-200"></div>
+                <span className="shrink-0 px-3 text-xs text-slate-400 bg-white">or</span>
+                <div className="flex-grow border-t border-slate-200"></div>
+              </div>
+
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                type="button"
+                onClick={() => {
+                  closeAuthModal();
+                  navigate('/admin/login');
+                }}
+                className="w-full py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl shadow-lg shadow-slate-500/20 text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                <span>Admin Portal Login</span>
                 <ArrowRight size={16} />
               </motion.button>
             </form>

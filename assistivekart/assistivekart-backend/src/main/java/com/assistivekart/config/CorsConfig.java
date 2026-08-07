@@ -15,10 +15,8 @@ public class CorsConfig {
     @Bean
     public CorsFilter corsFilter() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(
-            "http://localhost:5173",  // Vite dev server
-            "http://localhost:3000",
-            "http://localhost:4173"   // Vite preview
+        config.setAllowedOriginPatterns(List.of(
+            "http://localhost:*" // Allow any local port (5173, 5174, 5175, etc.)
         ));
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(Arrays.asList("*"));

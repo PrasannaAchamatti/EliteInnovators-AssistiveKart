@@ -1,6 +1,7 @@
 com\assistivekart\service\ProductService.class
 com\assistivekart\controller\ProductController.class
 com\assistivekart\service\CategoryService.class
+com\assistivekart\controller\DashboardController.class
 com\assistivekart\model\Product.class
 com\assistivekart\model\ProductImage.class
 com\assistivekart\model\Category.class
@@ -12,5 +13,6 @@ com\assistivekart\model\ProductFeature.class
 com\assistivekart\config\CorsConfig.class
 com\assistivekart\controller\CategoryController.class
 com\assistivekart\repository\ProductRepository.class
+com\assistivekart\controller\AdminController.class
 com\assistivekart\repository\CategoryRepository.class
 com\assistivekart\model\ProductSpecification.class

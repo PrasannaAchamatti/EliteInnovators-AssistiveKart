@@ -198,3 +198,36 @@ body.keyboard-nav [tabindex]:focus-visible {
 body {
   transition: filter 0.3s ease;
 }
+
+@theme {
+  --color-primary: #14b8a6;
+  --color-primary-dark: #0d9488;
+  --color-primary-light: #5eead4;
+  --color-surface: rgba(255, 255, 255, 0.7);
+  --color-surface-hover: rgba(255, 255, 255, 0.9);
+  
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  
+  --radius-xl: 16px;
+}
+
+@layer base {
+  :root {
+    --bg-app: #f4f7f6;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --border-glass: rgba(255, 255, 255, 0.5);
+    --shadow-glass: 0 4px 30px rgba(0, 0, 0, 0.05);
+  }
+}
+
+@layer components {
+  .glass-panel {
+    background: var(--color-surface);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-right: 1px solid var(--border-glass);
+    border-bottom: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-glass);
+  }
+}

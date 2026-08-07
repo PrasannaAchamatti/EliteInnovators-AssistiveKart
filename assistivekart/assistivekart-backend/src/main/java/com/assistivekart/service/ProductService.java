@@ -63,4 +63,47 @@ public class ProductService {
                 .limit(4)
                 .toList();
     }
+
+    public Product createProduct(Product product) {
+        if (product.getProductDetail() != null) {
+            product.getProductDetail().setProduct(product);
+        }
+        if (product.getImages() != null) {
+            product.getImages().forEach(img -> img.setProduct(product));
+        }
+        return productRepository.save(product);
+    }
+
+    public Product updateProduct(Integer id, Product productDetails) {
+        return productRepository.findById(id).map(product -> {
+            product.setName(productDetails.getName());
+            product.setDescription(productDetails.getDescription());
+            product.setPrice(productDetails.getPrice());
+            product.setStock(productDetails.getStock());
+            
+            if (productDetails.getSubCategory() != null) {
+                product.setSubCategory(productDetails.getSubCategory());
+            }
+
+            if (productDetails.getProductDetail() != null) {
+                productDetails.getProductDetail().setProduct(product);
+                product.setProductDetail(productDetails.getProductDetail());
+            }
+            
+            if (productDetails.getImages() != null) {
+                // Clear and re-add to maintain references if necessary
+                product.getImages().clear();
+                productDetails.getImages().forEach(img -> {
+                    img.setProduct(product);
+                    product.getImages().add(img);
+                });
+            }
+
+            return productRepository.save(product);
+        }).orElseThrow(() -> new RuntimeException("Product not found with id " + id));
+    }
+
+    public void deleteProduct(Integer id) {
+        productRepository.deleteById(id);
+    }
 }
