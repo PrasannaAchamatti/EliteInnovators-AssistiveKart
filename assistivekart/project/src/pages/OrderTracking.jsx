@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, MapPin, Phone, Check, XCircle, PackageX } from 'lucide-react';
+import toast from 'react-hot-toast';
 import Button from '../components/Button';
 import SectionTitle from '../components/SectionTitle';
 import { api } from '../services/api';
@@ -11,6 +12,16 @@ export default function OrderTracking() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+  const [modalConfig, setModalConfig] = useState({ isOpen: false, type: '', actionFn: null, successMsg: '' });
+  const [reason, setReason] = useState('');
+
+  const fetchOrder = () => {
+    api.getOrderTracking(orderRef)
+      .then(data => setOrder(data))
+      .catch(err => setError(err.message || 'Order not found'))
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -21,6 +32,29 @@ export default function OrderTracking() {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [orderRef]);
+
+  const openModal = (type, actionFn, successMsg) => {
+    setModalConfig({ isOpen: true, type, actionFn, successMsg });
+    setReason('');
+  };
+
+  const submitAction = async () => {
+    if (!reason.trim()) {
+      toast.error('Please provide a reason');
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await modalConfig.actionFn(orderRef, reason);
+      toast.success(modalConfig.successMsg);
+      setModalConfig({ isOpen: false, type: '', actionFn: null, successMsg: '' });
+      fetchOrder();
+    } catch (err) {
+      toast.error(err.message || 'Action failed');
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   if (loading) {
     return <div className="page-transition min-h-screen flex items-center justify-center text-sm text-[#64748B]">Loading order…</div>;
@@ -147,9 +181,80 @@ export default function OrderTracking() {
                 </div>
               </div>
             </div>
+
+            {(!isCancelled && tracking.status !== 'return_requested' && tracking.status !== 'returned' && tracking.status !== 'exchange_requested' && tracking.status !== 'exchanged') && (
+              <div className="glass-card p-6 flex flex-col gap-3">
+                {(tracking.status === 'placed' || tracking.status === 'confirmed') && (
+                  <Button 
+                    variant="outline" 
+                    className="w-full !border-red-200 !text-red-600 hover:!bg-red-50"
+                    disabled={actionLoading}
+                    onClick={() => openModal('cancel', api.cancelOrder, 'Order cancelled successfully')}
+                  >
+                    Cancel Order
+                  </Button>
+                )}
+                {tracking.status === 'delivered' && (
+                  <>
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      disabled={actionLoading}
+                      onClick={() => openModal('return', api.returnOrder, 'Return requested successfully')}
+                    >
+                      Return Order
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      disabled={actionLoading}
+                      onClick={() => openModal('exchange', api.exchangeOrder, 'Exchange requested successfully')}
+                    >
+                      Exchange Order
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
+      
+      {/* Reason Modal */}
+      {modalConfig.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl">
+            <h3 className="text-lg font-bold text-gray-900 mb-2 capitalize">{modalConfig.type} Order</h3>
+            <p className="text-sm text-gray-500 mb-4">Please provide a reason for this {modalConfig.type}.</p>
+            <textarea
+              className="w-full border border-gray-200 rounded-xl p-3 text-sm outline-none focus:ring-2 focus:ring-teal-500 mb-4"
+              rows={3}
+              placeholder="Type your reason here..."
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              disabled={actionLoading}
+            />
+            <div className="flex gap-3">
+              <Button 
+                variant="outline" 
+                className="flex-1"
+                disabled={actionLoading}
+                onClick={() => setModalConfig({ ...modalConfig, isOpen: false })}
+              >
+                Close
+              </Button>
+              <Button 
+                variant="primary" 
+                className="flex-1"
+                disabled={actionLoading}
+                onClick={submitAction}
+              >
+                {actionLoading ? 'Submitting...' : 'Submit'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

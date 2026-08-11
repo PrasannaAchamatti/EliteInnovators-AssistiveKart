@@ -1,4 +1,4 @@
-const API_BASE_URL = '/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '/api';
 
 // Fallback high-res healthcare/assistive placeholder images if external URL fails
 const DEFAULT_PRODUCT_IMAGE = 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=600&q=80';
@@ -211,6 +211,58 @@ export const api = {
     return await res.json();
   },
 
+  // Get all orders for the delivery executive dashboard
+  async getDeliveryOrders() {
+    const res = await fetch(`${API_BASE_URL}/delivery/orders`);
+    if (!res.ok) throw new Error('Failed to fetch delivery orders');
+    return await res.json();
+  },
+
+  // Verify delivery OTP
+  async verifyOrderDeliveryOTP(orderRef, otp) {
+    const res = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderRef)}/verify-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ otp })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to verify OTP');
+    return data;
+  },
+
+  async cancelOrder(orderRef, reason = '') {
+    const res = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderRef)}/cancel`, { 
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to cancel order');
+    return data;
+  },
+
+  async returnOrder(orderRef, reason = '') {
+    const res = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderRef)}/return`, { 
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to request return');
+    return data;
+  },
+
+  async exchangeOrder(orderRef, reason = '') {
+    const res = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderRef)}/exchange`, { 
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to request exchange');
+    return data;
+  },
+
   // Contact form submission
   async submitContact(contactData) {
     const res = await fetch(`${API_BASE_URL}/contact`, {
@@ -261,16 +313,30 @@ export const api = {
     return data;
   },
 
-  // Auth: Forgot Password
-  async forgotPassword(email, newPassword = null) {
-    const res = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+  // Auth: Forgot Password (Send OTP)
+  async sendForgotPasswordOTP(email) {
+    const res = await fetch(`${API_BASE_URL}/auth/forgot-password/send-otp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, newPassword })
+      body: JSON.stringify({ email })
     });
     const data = await res.json();
     if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Password reset request failed');
+      throw new Error(data.message || 'Failed to send OTP');
+    }
+    return data;
+  },
+
+  // Auth: Reset Password with OTP
+  async resetPasswordWithOTP(email, otp, newPassword) {
+    const res = await fetch(`${API_BASE_URL}/auth/forgot-password/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, otp, newPassword })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || 'Failed to reset password');
     }
     return data;
   }

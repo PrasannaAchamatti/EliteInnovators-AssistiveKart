@@ -47,8 +47,12 @@ export function AuthProvider({ children }) {
     return res;
   };
 
-  const forgotPasswordUser = async (email, newPassword) => {
-    return await api.forgotPassword(email, newPassword);
+  const sendForgotPasswordOTP = async (email) => {
+    return await api.sendForgotPasswordOTP(email);
+  };
+
+  const resetPasswordWithOTP = async (email, otp, newPassword) => {
+    return await api.resetPasswordWithOTP(email, otp, newPassword);
   };
 
   const logoutUser = () => {
@@ -66,7 +70,8 @@ export function AuthProvider({ children }) {
         closeAuthModal,
         loginUser,
         registerUser,
-        forgotPasswordUser,
+        sendForgotPasswordOTP,
+        resetPasswordWithOTP,
         logoutUser,
         isAuthenticated: !!user
       }}

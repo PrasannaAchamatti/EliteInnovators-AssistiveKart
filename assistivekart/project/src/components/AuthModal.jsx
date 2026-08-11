@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuthContext';
 
 export default function AuthModal() {
   const navigate = useNavigate();
-  const { authModalOpen, authMode, setAuthMode, closeAuthModal, loginUser, registerUser, forgotPasswordUser } = useAuth();
+  const { authModalOpen, authMode, setAuthMode, closeAuthModal, loginUser, registerUser, sendForgotPasswordOTP, resetPasswordWithOTP } = useAuth();
 
   // Form states
   const [name, setName] = useState('');
@@ -14,6 +14,8 @@ export default function AuthModal() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
 
   // Status states
   const [loading, setLoading] = useState(false);
@@ -24,6 +26,8 @@ export default function AuthModal() {
     setError('');
     setSuccessMsg('');
     setLoading(false);
+    setOtpSent(false);
+    setOtp('');
   };
 
   const handleModeSwitch = (mode) => {
@@ -63,16 +67,28 @@ export default function AuthModal() {
 
   const handleForgotPassword = async (e) => {
     e.preventDefault();
-    resetForm();
+    setError('');
+    setSuccessMsg('');
+    
     if (!email) {
       setError('Please enter your email address.');
       return;
     }
+    
     setLoading(true);
     try {
-      const res = await forgotPasswordUser(email, newPassword);
-      setSuccessMsg(res.message || 'Password reset link sent to your email.');
-      if (newPassword) {
+      if (!otpSent) {
+        const res = await sendForgotPasswordOTP(email);
+        setSuccessMsg(res.message || 'OTP sent to your email.');
+        setOtpSent(true);
+      } else {
+        if (!otp || !newPassword) {
+          setError('Please enter both OTP and a new password.');
+          setLoading(false);
+          return;
+        }
+        const res = await resetPasswordWithOTP(email, otp, newPassword);
+        setSuccessMsg(res.message || 'Password reset successfully.');
         setTimeout(() => handleModeSwitch('login'), 2000);
       }
     } catch (err) {
@@ -341,29 +357,52 @@ export default function AuthModal() {
                   <input
                     type="email"
                     required
+                    disabled={otpSent}
                     placeholder="john@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0D9488]"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0D9488] disabled:opacity-50"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  New Password (Optional update)
-                </label>
-                <div className="relative">
-                  <KeyRound size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="password"
-                    placeholder="Enter new password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0D9488]"
-                  />
-                </div>
-              </div>
+              {otpSent && (
+                <>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      6-Digit OTP
+                    </label>
+                    <div className="relative">
+                      <KeyRound size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="123456"
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value)}
+                        className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0D9488]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      New Password
+                    </label>
+                    <div className="relative">
+                      <Lock size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="password"
+                        required
+                        placeholder="Enter new password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0D9488]"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
               <motion.button
                 whileHover={{ scale: 1.02 }}
@@ -372,10 +411,10 @@ export default function AuthModal() {
                 disabled={loading}
                 className="w-full py-3.5 bg-[#0D9488] hover:bg-[#0F766E] text-white font-bold rounded-xl shadow-lg shadow-teal-500/20 text-sm flex items-center justify-center gap-2 cursor-pointer mt-2"
               >
-                <span>{loading ? 'Processing...' : 'Reset Password'}</span>
+                <span>{loading ? 'Processing...' : (otpSent ? 'Reset Password' : 'Send OTP')}</span>
                 <ArrowRight size={16} />
               </motion.button>
-
+              
               <button
                 type="button"
                 onClick={() => handleModeSwitch('login')}

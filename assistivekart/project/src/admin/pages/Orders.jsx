@@ -4,6 +4,16 @@ import { Search, Filter, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const statusColors = {
+  'PLACED': 'bg-blue-100 text-blue-700',
+  'CONFIRMED': 'bg-indigo-100 text-indigo-700',
+  'SHIPPED': 'bg-purple-100 text-purple-700',
+  'OUT_FOR_DELIVERY': 'bg-fuchsia-100 text-fuchsia-700',
+  'DELIVERED': 'bg-emerald-100 text-emerald-700',
+  'CANCELLED': 'bg-gray-100 text-gray-700',
+  'RETURN_REQUESTED': 'bg-orange-100 text-orange-700 border border-orange-300 shadow-sm animate-pulse',
+  'RETURNED': 'bg-slate-200 text-slate-700',
+  'EXCHANGE_REQUESTED': 'bg-orange-100 text-orange-700 border border-orange-300 shadow-sm animate-pulse',
+  'EXCHANGED': 'bg-slate-200 text-slate-700',
   'SUCCESS': 'bg-emerald-100 text-emerald-700',
   'PENDING': 'bg-amber-100 text-amber-700',
   'FAILED': 'bg-red-100 text-red-700',
@@ -108,6 +118,16 @@ const Orders = () => {
                         onChange={(e) => handleStatusChange(order.id, e.target.value)}
                         className={`px-3 py-1.5 rounded-full text-xs font-bold tracking-wide outline-none cursor-pointer border border-transparent hover:border-gray-300 transition-all ${statusColors[order.status] || 'bg-gray-100 text-gray-600'}`}
                       >
+                        <option value="PLACED" className="bg-white text-gray-900">PLACED</option>
+                        <option value="CONFIRMED" className="bg-white text-gray-900">CONFIRMED</option>
+                        <option value="SHIPPED" className="bg-white text-gray-900">SHIPPED</option>
+                        <option value="OUT_FOR_DELIVERY" className="bg-white text-gray-900">OUT FOR DELIVERY</option>
+                        <option value="DELIVERED" className="bg-white text-gray-900">DELIVERED</option>
+                        <option value="CANCELLED" className="bg-white text-gray-900">CANCELLED</option>
+                        <option value="RETURN_REQUESTED" className="bg-white text-gray-900">RETURN REQUESTED</option>
+                        <option value="RETURNED" className="bg-white text-gray-900">RETURNED</option>
+                        <option value="EXCHANGE_REQUESTED" className="bg-white text-gray-900">EXCHANGE REQUESTED</option>
+                        <option value="EXCHANGED" className="bg-white text-gray-900">EXCHANGED</option>
                         <option value="PENDING" className="bg-white text-gray-900">PENDING</option>
                         <option value="SUCCESS" className="bg-white text-gray-900">SUCCESS</option>
                         <option value="FAILED" className="bg-white text-gray-900">FAILED</option>

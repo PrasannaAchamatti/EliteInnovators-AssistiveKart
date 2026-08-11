@@ -32,6 +32,44 @@ function makeSlug(name) {
   return name.toLowerCase().replace(/\s+/g, '-');
 }
 
+const https = require('https');
+
+// ─────────────────────────────────────────────
+// Fast2SMS Integration (Real-time OTP)
+// ─────────────────────────────────────────────
+async function sendDeliveryOTP(mobileNumber, otp, orderRef) {
+  // TODO: PASTE YOUR FAST2SMS API KEY HERE
+  const apiKey = process.env.FAST2SMS_API_KEY || 'YOUR_FAST2SMS_API_KEY_HERE';
+  
+  if (!apiKey || apiKey === 'YOUR_FAST2SMS_API_KEY_HERE') {
+    console.log('[Fast2SMS] API key not configured. Skipping real SMS.');
+    console.log(`[Fast2SMS] TEST MODE OTP - Mobile: ${mobileNumber} | OTP: ${otp} | Order: ${orderRef}`);
+    return;
+  }
+  
+  if (!mobileNumber) {
+    console.log('[Fast2SMS] No mobile number provided. Skipping real SMS.');
+    return;
+  }
+  
+  try {
+    const message = `Your AssistiveKart delivery OTP for order ${orderRef} is ${otp}. Please share this with the delivery agent to receive your package.`;
+    const url = `https://www.fast2sms.com/dev/bulkV2?authorization=${apiKey}&message=${encodeURIComponent(message)}&language=english&route=q&numbers=${mobileNumber}`;
+    
+    https.get(url, (resp) => {
+      let data = '';
+      resp.on('data', (chunk) => { data += chunk; });
+      resp.on('end', () => {
+        console.log('[Fast2SMS] SMS Sent Response:', data);
+      });
+    }).on("error", (err) => {
+      console.error('[Fast2SMS] Failed to send SMS:', err.message);
+    });
+  } catch (error) {
+    console.error('[Fast2SMS] Unexpected error:', error);
+  }
+}
+
 // ─────────────────────────────────────────────
 // Static metadata keyed by EXACT category slug
 // (slug = LOWER(REPLACE(category_name,' ','-')))
@@ -523,6 +561,10 @@ function normalizeTrackingStatus(rawStatus) {
     delivered: 'delivered',
     cancelled: 'cancelled',
     failed: 'cancelled',
+    return_requested: 'return_requested',
+    returned: 'returned',
+    exchange_requested: 'exchange_requested',
+    exchanged: 'exchanged',
   };
   return statusMap[value] || 'placed';
 }
@@ -544,14 +586,25 @@ function getTrackingTimeline(order) {
     };
   }
 
-  const rank = STATUS_RANK[status] ?? 0;
+  const isReturn = status === 'return_requested' || status === 'returned';
+  const isExchange = status === 'exchange_requested' || status === 'exchanged';
+  const rank = (isReturn || isExchange) ? 4 : (STATUS_RANK[status] ?? 0);
+
   const steps = TRACKING_STEPS.map((s, i) => {
     const scheduled = new Date(createdAt.getTime() + s.offsetHours * 3600 * 1000);
     const completed = i <= rank;
     return { key: s.key, label: s.label, completed, date: completed ? scheduled.toISOString() : null };
   });
 
-  return { status: TRACKING_STEPS[rank].key, steps };
+  if (isReturn) {
+    steps.push({ key: 'return_requested', label: 'Return Requested', completed: true, date: null });
+    steps.push({ key: 'returned', label: 'Returned Successfully', completed: status === 'returned', date: null });
+  } else if (isExchange) {
+    steps.push({ key: 'exchange_requested', label: 'Exchange Requested', completed: true, date: null });
+    steps.push({ key: 'exchanged', label: 'Exchanged Successfully', completed: status === 'exchanged', date: null });
+  }
+
+  return { status, steps };
 }
 
 async function buildOrderSummary(row) {
@@ -622,6 +675,7 @@ async function buildOrderSummary(row) {
       place:   address.place || null,
       city:    address.city || null,
       pincode: address.pincode || null,
+      deliveryOtp: address.deliveryOtp || null,
     },
     status: tracking.status,
     tracking,
@@ -641,6 +695,7 @@ app.post('/api/orders', async (req, res) => {
     }
 
     const orderId = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const deliveryOtp = Math.floor(1000 + Math.random() * 9000).toString();
     const shippingSnapshot = JSON.stringify({
       name: address.name,
       mobile: address.mobile,
@@ -649,11 +704,12 @@ app.post('/api/orders', async (req, res) => {
       place: address.place,
       city: address.city,
       pincode: address.pincode,
+      deliveryOtp: deliveryOtp,
     });
     const numericUserId = Number(userId || 0);
 
     await pool.query(
-      `INSERT INTO orders (order_id, user_id, total_amount, status) VALUES (?, ?, ?, ?)`,
+      `INSERT INTO orders (order_id, user_id, total_amount, status, created_at) VALUES (?, ?, ?, ?, NOW())`,
       [orderId, numericUserId, Number(total || 0), 'SUCCESS']
     );
 
@@ -675,7 +731,7 @@ app.post('/api/orders', async (req, res) => {
         'SUCCESS',
         paymentId || null,
         shippingSnapshot,
-        'DELIVERED',
+        'PLACED',
       ]
     );
 
@@ -698,11 +754,126 @@ app.post('/api/orders', async (req, res) => {
         [itemRows]
       );
     }
+    
+    // Send Real-time SMS via Fast2SMS
+    if (address && address.mobile) {
+      sendDeliveryOTP(address.mobile, deliveryOtp, orderId);
+    }
 
     res.status(201).json({ success: true, orderRef: orderId, orderId });
   } catch (err) {
     console.error('POST /api/orders error:', err);
     res.status(500).json({ error: 'Failed to place order' });
+  }
+});
+
+// POST /api/orders/:orderRef/cancel — Cancel an order
+app.post('/api/orders/:orderRef/cancel', async (req, res) => {
+  try {
+    const { reason } = req.body || {};
+    const [rows] = await pool.query('SELECT tracking_status FROM order_details WHERE order_id = ? LIMIT 1', [req.params.orderRef]);
+    if (!rows.length) return res.status(404).json({ error: 'Order not found' });
+    const currentStatus = normalizeTrackingStatus(rows[0].tracking_status);
+    if (['shipped', 'out_for_delivery', 'delivered', 'return_requested', 'returned', 'exchange_requested', 'exchanged', 'cancelled'].includes(currentStatus)) {
+      return res.status(400).json({ error: 'Order cannot be cancelled at this stage' });
+    }
+    await pool.query('UPDATE order_details SET tracking_status = ?, is_cancelled = 1, cancel_reason = ?, cancelled_at = NOW() WHERE order_id = ?', ['CANCELLED', reason || null, req.params.orderRef]);
+    await pool.query('UPDATE orders SET status = ? WHERE order_id = ?', ['FAILED', req.params.orderRef]);
+    res.json({ success: true, message: 'Order cancelled successfully' });
+  } catch (err) {
+    console.error('POST /api/orders/:orderRef/cancel error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/orders/:orderRef/return — Return an order
+app.post('/api/orders/:orderRef/return', async (req, res) => {
+  try {
+    const { reason } = req.body || {};
+    const [rows] = await pool.query('SELECT tracking_status FROM order_details WHERE order_id = ? LIMIT 1', [req.params.orderRef]);
+    if (!rows.length) return res.status(404).json({ error: 'Order not found' });
+    const currentStatus = normalizeTrackingStatus(rows[0].tracking_status);
+    if (currentStatus !== 'delivered') {
+      return res.status(400).json({ error: 'Only delivered orders can be returned' });
+    }
+    await pool.query('UPDATE order_details SET tracking_status = ?, return_reason = ? WHERE order_id = ?', ['RETURN_REQUESTED', reason || null, req.params.orderRef]);
+    res.json({ success: true, message: 'Return requested successfully' });
+  } catch (err) {
+    console.error('POST /api/orders/:orderRef/return error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/orders/:orderRef/exchange — Exchange an order
+app.post('/api/orders/:orderRef/exchange', async (req, res) => {
+  try {
+    const { reason } = req.body || {};
+    const [rows] = await pool.query('SELECT tracking_status FROM order_details WHERE order_id = ? LIMIT 1', [req.params.orderRef]);
+    if (!rows.length) return res.status(404).json({ error: 'Order not found' });
+    const currentStatus = normalizeTrackingStatus(rows[0].tracking_status);
+    if (currentStatus !== 'delivered') {
+      return res.status(400).json({ error: 'Only delivered orders can be exchanged' });
+    }
+    await pool.query('UPDATE order_details SET tracking_status = ?, exchange_reason = ? WHERE order_id = ?', ['EXCHANGE_REQUESTED', reason || null, req.params.orderRef]);
+    res.json({ success: true, message: 'Exchange requested successfully' });
+  } catch (err) {
+    console.error('POST /api/orders/:orderRef/exchange error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/orders/:orderRef/verify-otp — Verify OTP to mark order as delivered
+app.post('/api/orders/:orderRef/verify-otp', async (req, res) => {
+  try {
+    const { otp } = req.body;
+    if (!otp) return res.status(400).json({ error: 'OTP is required' });
+
+    const [rows] = await pool.query(
+      'SELECT shipping_address_snapshot FROM order_details WHERE order_id = ? LIMIT 1',
+      [req.params.orderRef]
+    );
+
+    if (!rows.length) return res.status(404).json({ error: 'Order not found' });
+
+    let snapshot = {};
+    try {
+      snapshot = JSON.parse(rows[0].shipping_address_snapshot || '{}');
+    } catch (e) {
+      // ignore
+    }
+
+    if (!snapshot.deliveryOtp || snapshot.deliveryOtp !== otp) {
+      return res.status(400).json({ error: 'Invalid OTP' });
+    }
+
+    await pool.query(
+      'UPDATE order_details SET tracking_status = ? WHERE order_id = ?',
+      ['DELIVERED', req.params.orderRef]
+    );
+
+    res.json({ success: true, message: 'Order delivered successfully' });
+  } catch (err) {
+    console.error('POST /api/orders/:orderRef/verify-otp error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET /api/delivery/orders — Get all orders for the delivery executive dashboard
+app.get('/api/delivery/orders', async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT o.order_id, o.user_id, o.total_amount, o.status, o.created_at, o.updated_at,
+              d.subtotal, d.discount, d.shipping, d.total, d.coupon_code,
+              d.shipping_address_snapshot, d.tracking_status
+       FROM orders o
+       LEFT JOIN order_details d ON d.order_id = o.order_id
+       ORDER BY o.created_at DESC`
+    );
+    const orders = await Promise.all(rows.map(buildOrderSummary));
+    res.json(orders);
+  } catch (err) {
+    console.error('GET /api/delivery/orders error:', err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -851,8 +1022,84 @@ app.post('/api/auth/register', async (req, res) => {
   }
 });
 
-app.post('/api/auth/forgot-password', (_req, res) => {
-  res.json({ success: true, message: 'Password reset link sent' });
+// In-memory store for OTPs (email -> { otp, expiresAt })
+const passwordResetOTPs = new Map();
+
+app.post('/api/auth/forgot-password/send-otp', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ success: false, message: 'Email is required' });
+
+    const [rows] = await pool.query('SELECT user_id FROM users WHERE email = ? LIMIT 1', [email]);
+    if (!rows.length) {
+      return res.status(404).json({ success: false, message: 'No account found with this email' });
+    }
+
+    // Generate 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes from now
+    
+    passwordResetOTPs.set(email, { otp, expiresAt });
+
+    if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+      const nodemailer = require('nodemailer');
+      const transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+          user: process.env.EMAIL_USER,
+          pass: process.env.EMAIL_PASS
+        }
+      });
+
+      const mailOptions = {
+        from: process.env.EMAIL_USER,
+        to: email,
+        subject: 'AssistiveKart - Password Reset OTP',
+        text: `Your password reset OTP is: ${otp}\n\nThis OTP is valid for 10 minutes.\nIf you did not request this, please ignore this email.`
+      };
+
+      await transporter.sendMail(mailOptions);
+    } else {
+      console.log(`[DEV MODE] EMAIL NOT CONFIGURED. OTP for ${email} is ${otp}`);
+    }
+
+    res.json({ success: true, message: 'OTP sent to your email successfully.' });
+  } catch (err) {
+    console.error('POST /api/auth/forgot-password/send-otp error:', err);
+    res.status(500).json({ success: false, message: 'Failed to process request' });
+  }
+});
+
+app.post('/api/auth/forgot-password/reset', async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+    if (!email || !otp || !newPassword) {
+      return res.status(400).json({ success: false, message: 'Email, OTP, and new password are required' });
+    }
+
+    const record = passwordResetOTPs.get(email);
+    if (!record) {
+      return res.status(400).json({ success: false, message: 'No OTP requested for this email' });
+    }
+
+    if (Date.now() > record.expiresAt) {
+      passwordResetOTPs.delete(email);
+      return res.status(400).json({ success: false, message: 'OTP has expired. Please request a new one.' });
+    }
+
+    if (record.otp !== otp) {
+      return res.status(400).json({ success: false, message: 'Invalid OTP' });
+    }
+
+    // Update password in DB
+    await pool.query('UPDATE users SET password = ? WHERE email = ?', [newPassword, email]);
+    passwordResetOTPs.delete(email);
+
+    res.json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    console.error('POST /api/auth/forgot-password/reset error:', err);
+    res.status(500).json({ success: false, message: 'Failed to reset password' });
+  }
 });
 
 // ─────────────────────────────────────────────

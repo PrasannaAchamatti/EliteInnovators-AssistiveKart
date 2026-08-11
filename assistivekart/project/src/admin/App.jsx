@@ -8,6 +8,9 @@ import Products from './pages/Products';
 import AddProduct from './pages/AddProduct';
 import Orders from './pages/Orders';
 import Customers from './pages/Customers';
+import Analytics from './pages/Analytics';
+import Billing from './pages/Billing';
+import Settings from './pages/Settings';
 import ProtectedRoute from './components/ProtectedRoute';
 import './App.css';
 
@@ -36,9 +39,9 @@ function App() {
             <Route path="products" element={<Products />} />
             <Route path="products/add" element={<AddProduct />} />
             <Route path="customers" element={<Customers />} />
-            <Route path="analytics" element={<Placeholder title="Analytics" />} />
-            <Route path="billing" element={<Placeholder title="Billing" />} />
-            <Route path="settings" element={<Placeholder title="Settings" />} />
+            <Route path="analytics" element={<Analytics />} />
+            <Route path="billing" element={<Billing />} />
+            <Route path="settings" element={<Settings />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/admin" />} />

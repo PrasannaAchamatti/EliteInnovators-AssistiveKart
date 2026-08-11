@@ -35,6 +35,7 @@ function ScrollToTop() {
 }
 
 import AdminApp from './admin/App';
+import DeliveryApp from './delivery/App';
 
 function MainLayout() {
   return (
@@ -85,6 +86,7 @@ export default function App() {
         <WishlistProvider>
           <Routes>
             <Route path="/admin/*" element={<AdminApp />} />
+            <Route path="/delivery/*" element={<DeliveryApp />} />
             <Route path="*" element={<MainLayout />} />
           </Routes>
         </WishlistProvider>

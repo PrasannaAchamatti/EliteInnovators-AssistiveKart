@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Bell, User, LogOut, ChevronRight, Menu } from 'lucide-react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 
@@ -6,6 +6,13 @@ const Topbar = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const pathnames = location.pathname.split('/').filter((x) => x);
+  const [adminName, setAdminName] = useState(localStorage.getItem('admin_name') || 'Super Admin');
+
+  useEffect(() => {
+    const handleNameChange = () => setAdminName(localStorage.getItem('admin_name') || 'Super Admin');
+    window.addEventListener('adminNameChanged', handleNameChange);
+    return () => window.removeEventListener('adminNameChanged', handleNameChange);
+  }, []);
 
   return (
     <header className="h-20 glass-panel bg-white/70 flex items-center justify-between px-6 z-10 sticky top-0">
@@ -64,7 +71,7 @@ const Topbar = () => {
           </div>
           <div className="hidden sm:block">
             <p className="text-sm font-semibold text-gray-800 leading-none mb-1">Admin User</p>
-            <p className="text-xs text-gray-500 leading-none">Super Admin</p>
+            <p className="text-xs text-gray-500 leading-none">{adminName}</p>
           </div>
         </div>
 
