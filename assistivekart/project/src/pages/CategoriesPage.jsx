@@ -51,17 +51,17 @@ function CategorySection({ category, index }) {
       className="glass-card overflow-hidden"
     >
       {/* ── Category header ── */}
-      <div className="relative h-44 overflow-hidden bg-gradient-to-br from-teal-50 to-slate-100">
+      <Link to={`/products?category=${category.slug}`} className="block relative h-44 overflow-hidden bg-gradient-to-br from-teal-50 to-slate-100 group cursor-pointer">
         {category.image ? (
           <img
             src={category.image}
             alt={category.name}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
             loading="lazy"
             onError={e => { e.currentTarget.style.display = 'none'; }}
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center">
+          <div className="w-full h-full flex items-center justify-center transition-transform duration-500 group-hover:scale-105">
             <IconComponent size={56} className="text-[#2DD4BF] opacity-30" />
           </div>
         )}
@@ -72,13 +72,12 @@ function CategorySection({ category, index }) {
           <IconComponent size={20} className="text-[#0D9488]" />
         </div>
 
-        {/* "Browse all" link */}
-        <Link
-          to={`/products?category=${category.slug}`}
-          className="absolute top-3 right-3 text-[11px] font-bold text-white bg-[#0D9488]/80 backdrop-blur-sm px-3 py-1 rounded-full hover:bg-[#0D9488] transition-colors"
+        {/* "Browse all" badge */}
+        <span
+          className="absolute top-3 right-3 text-[11px] font-bold text-white bg-[#0D9488]/80 backdrop-blur-sm px-3 py-1 rounded-full group-hover:bg-[#0D9488] transition-colors"
         >
           Browse all
-        </Link>
+        </span>
 
         {/* Title overlay */}
         <div className="absolute bottom-3 left-3 right-3">
@@ -87,7 +86,7 @@ function CategorySection({ category, index }) {
           </h2>
           <p className="text-xs text-white/80 mt-0.5">{category.productCount} products</p>
         </div>
-      </div>
+      </Link>
 
       {/* ── Description + toggle ── */}
       <div className="px-4 pt-3 pb-2">

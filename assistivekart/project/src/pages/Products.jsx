@@ -153,15 +153,18 @@ export default function Products() {
 
   const handleSelectCategory = (catSlug) => {
     setSearchParams({ category: catSlug });
+    if (window.innerWidth < 1024) setShowFilters(false);
   };
   const handleSelectSub = (catSlug, subSlug) => {
     setSearchParams({ category: catSlug, subcategory: subSlug });
+    if (window.innerWidth < 1024) setShowFilters(false);
   };
   const clearFilters = () => {
     setSearch('');
     setSortBy('default');
     setPriceRange([0, 300000]);
     setSearchParams({});
+    if (window.innerWidth < 1024) setShowFilters(false);
   };
 
   const hasActiveFilters = categorySlug || subCategorySlug || search || sortBy !== 'default'
@@ -219,17 +222,25 @@ export default function Products() {
           </button>
         </div>
 
-        <div className="flex gap-8">
+        <div className="flex flex-col lg:flex-row gap-8">
           {/* ── Sidebar ── */}
-          <aside className={`w-64 shrink-0 ${showFilters ? 'block' : 'hidden'} lg:block`}>
+          <aside className={`w-full lg:w-64 shrink-0 ${showFilters ? 'block' : 'hidden'} lg:block`}>
             <div className="glass-card p-5 sticky top-24">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-semibold text-slate-800 text-sm">Filters</h3>
-                {hasActiveFilters && (
-                  <button onClick={clearFilters} className="text-xs text-[#0D9488] hover:underline cursor-pointer">
-                    Clear all
+                <div className="flex items-center gap-3">
+                  {hasActiveFilters && (
+                    <button onClick={clearFilters} className="text-xs text-[#0D9488] hover:underline cursor-pointer">
+                      Clear all
+                    </button>
+                  )}
+                  <button 
+                    onClick={() => setShowFilters(false)} 
+                    className="lg:hidden p-1 rounded-full text-slate-400 hover:text-slate-800 bg-white/50 border border-slate-200 cursor-pointer"
+                  >
+                    <X size={14} />
                   </button>
-                )}
+                </div>
               </div>
 
               {/* All Products */}

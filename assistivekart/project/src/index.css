@@ -175,6 +175,9 @@ body.high-contrast button {
 body.dark-mode {
   filter: invert(1) hue-rotate(180deg);
   background: #F8FBFF;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 body.dark-mode img,
 body.dark-mode video,

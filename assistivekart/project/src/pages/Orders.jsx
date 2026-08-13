@@ -107,15 +107,16 @@ export default function Orders() {
                         {itemImages.map((item, i) => {
                           const itemImage = item.image || item.imageUrl || DEFAULT_ORDER_IMAGE;
                           return (
-                            <img
-                              key={i}
-                              src={itemImage}
-                              alt={item.title || 'Product'}
-                              onError={(e) => {
-                                e.currentTarget.src = DEFAULT_ORDER_IMAGE;
-                              }}
-                              className="w-14 h-14 rounded-2xl object-cover bg-slate-100 border-2 border-white"
-                            />
+                            <Link key={i} to={`/product/${item.id}`}>
+                              <img
+                                src={itemImage}
+                                alt={item.title || 'Product'}
+                                onError={(e) => {
+                                  e.currentTarget.src = DEFAULT_ORDER_IMAGE;
+                                }}
+                                className="w-14 h-14 rounded-2xl object-cover bg-slate-100 border-2 border-white transition-transform hover:scale-105"
+                              />
+                            </Link>
                           );
                         })}
                         {(order.items || []).length > 3 && (

@@ -29,6 +29,7 @@ function ScrollToTop() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (document.body) document.body.scrollTo(0, 0);
   }, [pathname]);
 
   return null;
